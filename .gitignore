@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 .env
 study_plan.txt
+.env
+.venv/
+__pycache__/
