@@ -20,6 +20,9 @@
         <p class="source">{{ result.source }}</p>
         {% endif %}
         <p>{{ result.answer }}</p>
+        {% if result.mode == "ai" %}
+        <p class="note">Written by AI from the FAQ. Check important details.</p>
+        {% endif %}
     </section>
     {% endif %}
 </main>

@@ -14,11 +14,16 @@ class TestFaqRetrieval(unittest.TestCase):
         cls.sections = faq.load_sections()
         cls.client = app.test_client()
 
+    def setUp(self):
+        ask_patcher = patch("service.ask_model", return_value=None)
+        ask_patcher.start()
+        self.addCleanup(ask_patcher.stop)
+
     # Five tutor-guide retrieval tests against real data/faq.md
     def test_library_question(self):
         result = service.answer_question("When is the library open?")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["mode"], "faq")
+        self.assertEqual(result["mode"], "faq_fallback")
         self.assertEqual(result["source"], "Library Timing")
         self.assertEqual(
             result["answer"],
@@ -29,7 +34,7 @@ class TestFaqRetrieval(unittest.TestCase):
     def test_attendance_question(self):
         result = service.answer_question("What is the minimum attendance rule?")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["mode"], "faq")
+        self.assertEqual(result["mode"], "faq_fallback")
         self.assertEqual(result["source"], "Attendance rule")
         self.assertEqual(
             result["answer"],
@@ -40,7 +45,7 @@ class TestFaqRetrieval(unittest.TestCase):
     def test_bonafide_certificate_question(self):
         result = service.answer_question("How do I get a bonafide certificate?")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["mode"], "faq")
+        self.assertEqual(result["mode"], "faq_fallback")
         self.assertEqual(result["source"], "Bonafide certificate")
         self.assertEqual(
             result["answer"],
@@ -51,7 +56,7 @@ class TestFaqRetrieval(unittest.TestCase):
     def test_case_insensitive_and_plural_matching(self):
         result = service.answer_question("What are the HOSTEL RULES?")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["mode"], "faq")
+        self.assertEqual(result["mode"], "faq_fallback")
         self.assertEqual(result["source"], "Hostel rules")
         self.assertIn("8:30 pm", result["answer"])
 
@@ -64,7 +69,7 @@ class TestFaqRetrieval(unittest.TestCase):
             result,
             {
                 "ok": True,
-                "answer": "No matching FAQ section found.",
+                "answer": "I do not know. Please contact the college office.",
                 "mode": "unknown",
                 "source": None,
             },
@@ -74,7 +79,7 @@ class TestFaqRetrieval(unittest.TestCase):
     def test_bus_pass_preserves_short_and_double_s_words(self):
         result = service.answer_question("How do I apply for a bus pass?")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["mode"], "faq")
+        self.assertEqual(result["mode"], "faq_fallback")
         self.assertEqual(result["source"], "Bus pass")
         self.assertIn("transport office", result["answer"])
 
@@ -137,7 +142,7 @@ class TestFaqRetrieval(unittest.TestCase):
         result = service.answer_question("a" * 300)
         self.assertTrue(result["ok"])
         self.assertEqual(result["mode"], "unknown")
-        self.assertEqual(result["answer"], "No matching FAQ section found.")
+        self.assertEqual(result["answer"], "I do not know. Please contact the college office.")
         self.assertIsNone(result["source"])
 
     def test_health_endpoint(self):
@@ -165,7 +170,8 @@ class TestFaqRetrieval(unittest.TestCase):
         self.assertEqual(ok_resp.status_code, 200)
         self.assertIn("Library Timing", ok_html)
         self.assertIn("9:30 am to 5:00 pm", ok_html)
-        self.assertIn('class="reply faq"', ok_html)
+        self.assertIn('class="reply faq_fallback"', ok_html)
+        self.assertNotIn("Written by AI from the FAQ. Check important details.", ok_html)
 
         xss = "<script>alert(1)</script>"
         xss_resp = self.client.post("/", data={"question": xss})

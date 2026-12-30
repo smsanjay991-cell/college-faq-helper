@@ -1,6 +1,8 @@
+from ai import ask_model
 from faq import load_sections, search
 
 MAX_LENGTH = 300
+UNKNOWN_ANSWER = "I do not know. Please contact the college office."
 
 
 def reply(ok, answer, mode, source=None):
@@ -14,7 +16,7 @@ def reply(ok, answer, mode, source=None):
 
 
 def answer_question(question):
-    """Validate the submitted question and search the FAQ sections."""
+    """Validate the submitted question, search the FAQ, and generate a grounded reply."""
     if question is None:
         question = ""
 
@@ -27,6 +29,12 @@ def answer_question(question):
     sections = load_sections()
     match = search(question, sections)
     if match is None:
-        return reply(True, "No matching FAQ section found.", "unknown", None)
+        return reply(True, UNKNOWN_ANSWER, "unknown", None)
 
-    return reply(True, match["text"], "faq", match["title"])
+    ai_answer = ask_model(question, match)
+    if ai_answer is None:
+        return reply(True, match["text"], "faq_fallback", match["title"])
+    if ai_answer == "UNKNOWN":
+        return reply(True, UNKNOWN_ANSWER, "unknown", None)
+
+    return reply(True, ai_answer, "ai", match["title"])
